@@ -1,0 +1,74 @@
+# Local-only WordPress stack for the Corvane Studio demo site.
+# Everything here is free and open source. Credentials are for local development only.
+#
+#   docker compose up -d                       -> site at http://localhost:8080
+#   docker compose run --rm cli sh /scripts/setup.sh   -> install WordPress + build all pages
+#   Mailpit (catches contact-form emails)      -> http://localhost:8025
+
+services:
+  db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: wordpress
+      MARIADB_ROOT_PASSWORD: rootpassword
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  wordpress:
+    image: wordpress:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_ENVIRONMENT_TYPE', 'local');
+        define('CORVANE_SMTP_HOST', 'mailpit');
+    volumes:
+      - wp_data:/var/www/html
+      - ./wp-content/themes/corvane:/var/www/html/wp-content/themes/corvane
+      - ./wp-content/mu-plugins:/var/www/html/wp-content/mu-plugins
+
+  cli:
+    image: wordpress:cli
+    user: "33:33"
+    depends_on:
+      - wordpress
+    profiles: ["tools"]
+    environment:
+      WP_CLI_CACHE_DIR: /tmp/wp-cli-cache
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - wp_data:/var/www/html
+      - ./wp-content/themes/corvane:/var/www/html/wp-content/themes/corvane
+      - ./wp-content/mu-plugins:/var/www/html/wp-content/mu-plugins
+      - ./content:/content:ro
+      - ./scripts:/scripts:ro
+      - ./export:/export
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+
+volumes:
+  db_data:
+  wp_data:

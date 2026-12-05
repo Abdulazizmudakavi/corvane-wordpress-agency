@@ -1,0 +1,4 @@
+# Generated export (database dump + wp-content). Recreate with scripts/export-for-localwp.ps1
+export/
+.DS_Store
+Thumbs.db
